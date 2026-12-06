@@ -1,6 +1,6 @@
 {
   "name": "pblticketscanner-reactnative",
-  "description": "Kode sumber aplikasi scanner pblsmekensa",
+  "description": "kode sumber aplikasi scanner pblsmekensa",
   "version": "1.1.1",
   "author": "pblsmekensa org",
   "main": "index.ts",
