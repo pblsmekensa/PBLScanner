@@ -3,10 +3,12 @@ import { useSyncExternalStore } from "react";
 import { connectivity } from "./connectivity";
 import { scannerStatus } from "./scannerStatus";
 import { versionService } from "./version";
+import { deviceBlocked } from "./deviceEntity";
 
-export type GateBlock = "offline" | "update" | "inactive";
+export type GateBlock = "blocked" | "offline" | "update" | "inactive";
 
 export function getBlocker(): GateBlock | null {
+  if (deviceBlocked.value) return "blocked";
   if (!connectivity.online.value) return "offline";
   if (versionService.update.value !== null) return "update";
   if (!scannerStatus.active.value) return "inactive";
@@ -17,6 +19,7 @@ export const isGateOpen = (): boolean =>
   getBlocker() === null && scannerStatus.known.value;
 
 const sources: { subscribe: (l: () => void) => () => void }[] = [
+  deviceBlocked,
   connectivity.online,
   versionService.update,
   scannerStatus.active,
