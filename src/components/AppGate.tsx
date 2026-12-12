@@ -15,6 +15,7 @@ import { scannerStatus } from "../services/scannerStatus";
 import { versionService } from "../services/version";
 import { AppTheme } from "../theme";
 import { StatusView } from "./StatusView";
+import { deviceBlockReason } from "../services/deviceEntity";
 
 export function AppGate({ children }: { children: ReactNode }) {
   const { blocker } = useGate();
@@ -33,7 +34,9 @@ export function AppGate({ children }: { children: ReactNode }) {
       {children}
       {blocker ? (
         <FadeIn key={blocker}>
-          {blocker === "offline" ? (
+          {blocker === "blocked" ? (
+            <BlockedView />
+          ) : blocker === "offline" ? (
             <OfflineView />
           ) : blocker === "update" ? (
             <UpdateView />
@@ -60,6 +63,25 @@ function FadeIn({ children }: { children: ReactNode }) {
     <View style={[StyleSheet.absoluteFill, { backgroundColor: AppTheme.bg }]}>
       <Animated.View style={{ flex: 1, opacity }}>{children}</Animated.View>
     </View>
+  );
+}
+
+function BlockedView() {
+  const reason = useObservable(deviceBlockReason);
+  return (
+    <StatusView
+      icon="block"
+      color={AppTheme.danger}
+      title="Perangkat Diblokir"
+      message={
+        "Perangkat ini diblokir oleh admin dan tidak dapat memakai scanner.\n\n" +
+        "Hubungi admin jika ini sebuah kesalahan." +
+        (reason ? `\n\nAlasan: ${reason}` : "")
+      }
+      actionLabel="Keluar"
+      actionIcon="exit-to-app"
+      onAction={() => BackHandler.exitApp()}
+    />
   );
 }
 

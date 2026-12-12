@@ -2,6 +2,12 @@ import { useEffect, useRef, useState } from "react";
 import { io, Socket } from "socket.io-client";
 import { Config } from "../config";
 import { appVersion } from "../net";
+import {
+  getHwId,
+  markBlocked,
+  deviceBlocked,
+  getDeviceLabel,
+} from "./deviceEntity";
 
 type Options = {
   label?: string;
@@ -14,7 +20,7 @@ const makeId = () =>
   `s${Math.random().toString(36).slice(2, 10)}${Date.now().toString(36)}`;
 
 export function frameStreamer({
-  label = "Scanner",
+  label = getDeviceLabel(),
   enabled,
   capture,
   intervalMs = 66,
@@ -22,10 +28,12 @@ export function frameStreamer({
   const [deviceId] = useState(makeId);
   const [viewers, setViewers] = useState(0);
   const [status, setStatus] = useState<
-    "idle" | "connecting" | "online" | "error"
+    "idle" | "connecting" | "online" | "error" | "blocked"
   >("idle");
   const socketRef = useRef<Socket | null>(null);
   const captureRef = useRef(capture);
+  const [retry, setRetry] = useState(0);
+
   captureRef.current = capture;
 
   const hasViewers = viewers > 0;
@@ -42,13 +50,17 @@ export function frameStreamer({
         appVersion: appVersion(),
         deviceId,
         label,
+        hwId: getHwId(),
       },
     });
     socketRef.current = socket;
 
     socket.on("connect", () => setStatus("online"));
-    socket.on("connect_error", (e) => {
-      setStatus("error");
+    socket.on("blocked", (p?: { reason?: string | null }) => {
+      markBlocked(p?.reason);
+      setStatus("blocked");
+      socket.io.opts.reconnection = false;
+      socket.disconnect();
     });
     socket.on("viewer-joined", ({ viewerId }) => {
       ids.add(viewerId);
@@ -58,9 +70,15 @@ export function frameStreamer({
       ids.delete(viewerId);
       setViewers(ids.size);
     });
-    socket.on("disconnect", () => {
+    socket.on("disconnect", (reason) => {
+      console.log("[stream] disconnect:", reason);
       ids.clear();
       setViewers(0);
+      setStatus("connecting");
+    });
+    socket.on("connect_error", (e) => {
+      console.log("[stream] connect_error:", e.message);
+      setStatus("error");
     });
 
     return () => {
@@ -69,7 +87,7 @@ export function frameStreamer({
       setViewers(0);
       setStatus("idle");
     };
-  }, [enabled, deviceId, label]);
+  }, [enabled, deviceId, label, retry]);
 
   useEffect(() => {
     if (!enabled || !hasViewers) return;
@@ -110,6 +128,14 @@ export function frameStreamer({
       stop = true;
     };
   }, [enabled, hasViewers, intervalMs]);
+
+  useEffect(
+    () =>
+      deviceBlocked.subscribe(() => {
+        if (!deviceBlocked.value) setRetry((n) => n + 1);
+      }),
+    [],
+  );
 
   return { deviceId, viewers, status };
 }

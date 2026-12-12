@@ -3,6 +3,12 @@ import { Observable } from "../lib/observable";
 import { appVersion, fetchWithTimeout } from "../net";
 import { connectivity } from "./connectivity";
 import { realtime } from "./realtime";
+import {
+  deviceHeaders,
+  markBlocked,
+  clearBlocked,
+  deviceBlocked,
+} from "./deviceEntity";
 
 const FALLBACK_INTERVAL_MS = 15_000;
 const FALLBACK_MAX_MS = 120_000;
@@ -18,6 +24,7 @@ class ScannerStatusService {
   private failures = 0;
 
   private get delay(): number {
+    if (deviceBlocked.value) return 5_000;
     if (this.failures === 0) return FALLBACK_INTERVAL_MS;
     const exp = Math.min(Math.max(this.failures, 1), 4);
     return Math.min(FALLBACK_INTERVAL_MS * 2 ** exp, FALLBACK_MAX_MS);
@@ -73,11 +80,17 @@ class ScannerStatusService {
             "Content-Type": "application/json",
             "X-App-Version": appVersion(),
             "X-Scanner-Key": Config.scannerKey,
+            ...deviceHeaders(),
           },
         },
         TIMEOUT_MS,
       );
+      if (res.status === 403) {
+        markBlocked();
+        return null;
+      }
       if (res.status !== 200) return null;
+      if (deviceBlocked.value) clearBlocked();
       connectivity.reportSuccess();
       const data = await res.json();
       return data?.result?.isScannerReady === true;

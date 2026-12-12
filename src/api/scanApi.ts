@@ -1,6 +1,7 @@
 import { Config } from "../config";
 import { appVersion, fetchWithTimeout, isAbortError } from "../net";
 import { connectivity } from "../services/connectivity";
+import { deviceHeaders, markBlocked } from "../services/deviceEntity";
 
 export type ScanStatus = "valid" | "alreadyScanned" | "notFound" | "error";
 
@@ -38,6 +39,7 @@ export async function scanTicket(code: string): Promise<ScanResult> {
           "Content-Type": "application/json",
           "X-App-Version": appVersion(),
           "X-Scanner-Key": Config.scannerKey,
+          ...deviceHeaders(),
         },
         body: JSON.stringify({ code }),
       },
@@ -55,6 +57,10 @@ export async function scanTicket(code: string): Promise<ScanResult> {
     if (res.status === 401) return errorResult("Kunci scanner tidak valid");
     if (res.status === 426) {
       return errorResult("Versi aplikasi sudah usang. Silakan update.");
+    }
+    if (res.status === 403) {
+      markBlocked(messageOf(data));
+      return errorResult("Perangkat ini diblokir oleh admin");
     }
 
     const result = data.result;

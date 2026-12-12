@@ -5,6 +5,7 @@ import { Config } from "../config";
 import { Observable } from "../lib/observable";
 import { appVersion } from "../net";
 import { connectivity } from "./connectivity";
+import { getHwId, markBlocked, deviceBlocked } from "./deviceEntity";
 
 export type ScannerStatusPayload = { active: boolean };
 export type AppVersionPayload = {
@@ -26,6 +27,12 @@ class RealtimeService {
   start(): void {
     if (this.started) return;
     this.started = true;
+
+    deviceBlocked.subscribe(() => {
+      if (deviceBlocked.value) return;
+      this.disconnect();
+      if (connectivity.online.value) this.connect();
+    });
 
     AppState.addEventListener("change", this.onAppState);
     connectivity.online.subscribe(() => {
@@ -50,7 +57,11 @@ class RealtimeService {
 
     const socket = io(`${Config.baseUrl}/stats`, {
       transports: ["websocket"],
-      auth: { scannerKey: Config.scannerKey, appVersion: appVersion() },
+      auth: {
+        scannerKey: Config.scannerKey,
+        appVersion: appVersion(),
+        hwId: getHwId(),
+      },
       reconnection: true,
       reconnectionDelay: 2_000,
       reconnectionDelayMax: 15_000,
@@ -58,6 +69,11 @@ class RealtimeService {
     });
     this.socket = socket;
 
+    socket.on("blocked", (p?: { reason?: string | null }) => {
+      markBlocked(p?.reason);
+      socket.io.opts.reconnection = false;
+      socket.disconnect();
+    });
     socket.on("connect", () => {
       this.connected.value = true;
       connectivity.reportSuccess();
