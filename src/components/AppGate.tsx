@@ -9,13 +9,13 @@ import {
 } from "react-native";
 
 import { useObservable } from "../lib/observable";
-import { useGate } from "../services/gateState";
+import { useGate } from "../services/utils/gateState";
 import { connectivity } from "../services/connectivity";
 import { scannerStatus } from "../services/scannerStatus";
 import { versionService } from "../services/version";
 import { AppTheme } from "../theme";
 import { StatusView } from "./StatusView";
-import { deviceBlockReason } from "../services/deviceEntity";
+import { deviceBlockReason } from "../services/utils/deviceEntity";
 
 export function AppGate({ children }: { children: ReactNode }) {
   const { blocker } = useGate();

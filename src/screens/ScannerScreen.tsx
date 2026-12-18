@@ -40,7 +40,7 @@ import { StatusView } from "../components/StatusView";
 import type { IconName } from "../components/icons";
 import { useObservable } from "../lib/observable";
 import type { RootStackParamList } from "../navigation";
-import { isGateOpen, useGate } from "../services/gateState";
+import { isGateOpen, useGate } from "../services/utils/gateState";
 import { scannerStatus } from "../services/scannerStatus";
 import { AppTheme } from "../theme";
 import { frameStreamer } from "../services/frameStreamer";
