@@ -8,7 +8,7 @@ import {
   markBlocked,
   clearBlocked,
   deviceBlocked,
-} from "./deviceEntity";
+} from "./utils/deviceEntity";
 
 const FALLBACK_INTERVAL_MS = 15_000;
 const FALLBACK_MAX_MS = 120_000;

@@ -7,7 +7,7 @@ import {
   markBlocked,
   deviceBlocked,
   getDeviceLabel,
-} from "./deviceEntity";
+} from "./utils/deviceEntity";
 
 type Options = {
   label?: string;

@@ -1,7 +1,7 @@
 import { Config } from "../config";
 import { appVersion, fetchWithTimeout, isAbortError } from "../net";
 import { connectivity } from "../services/connectivity";
-import { deviceHeaders, markBlocked } from "../services/deviceEntity";
+import { deviceHeaders, markBlocked } from "../services/utils/deviceEntity";
 
 export type ScanStatus = "valid" | "alreadyScanned" | "notFound" | "error";
 

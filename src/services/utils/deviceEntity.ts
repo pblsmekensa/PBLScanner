@@ -1,6 +1,6 @@
 import { Platform } from "react-native";
 import * as Application from "expo-application";
-import { Observable } from "../lib/observable";
+import { Observable } from "../../lib/observable";
 import * as Device from "expo-device";
 
 let cached: string | null | undefined;

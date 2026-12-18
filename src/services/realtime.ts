@@ -5,7 +5,7 @@ import { Config } from "../config";
 import { Observable } from "../lib/observable";
 import { appVersion } from "../net";
 import { connectivity } from "./connectivity";
-import { getHwId, markBlocked, deviceBlocked } from "./deviceEntity";
+import { getHwId, markBlocked, deviceBlocked } from "./utils/deviceEntity";
 
 export type ScannerStatusPayload = { active: boolean };
 export type AppVersionPayload = {
