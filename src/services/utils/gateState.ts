@@ -1,9 +1,9 @@
 import { useSyncExternalStore } from "react";
 
-import { connectivity } from "./connectivity";
-import { scannerStatus } from "./scannerStatus";
-import { versionService } from "./version";
-import { deviceBlocked } from "./utils/deviceEntity";
+import { connectivity } from "../connectivity";
+import { scannerStatus } from "../scannerStatus";
+import { versionService } from "../version";
+import { deviceBlocked } from "../utils/deviceEntity";
 
 export type GateBlock = "blocked" | "offline" | "update" | "inactive";
 
