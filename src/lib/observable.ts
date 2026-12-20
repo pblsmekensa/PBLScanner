@@ -1,3 +1,8 @@
+/*
+ * Wadah nilai reaktif yang sangat sederhana: nilai disimpan di luar React
+ * sehingga bisa dipakai oleh service (non-komponen), dan komponen bisa
+ * "berlangganan" lewat hook `useObservable`.
+ */
 import { useSyncExternalStore } from "react";
 
 export class Observable<T> {
@@ -13,11 +18,14 @@ export class Observable<T> {
   }
 
   set value(next: T) {
+    // Object.is mencegah notifikasi percuma jika nilainya tidak berubah
     if (Object.is(next, this._value)) return;
     this._value = next;
     this.listeners.forEach((l) => l());
   }
 
+  // Disimpan sebagai arrow function agar `this` tetap benar saat
+  // dioper langsung ke useSyncExternalStore
   subscribe = (listener: () => void): (() => void) => {
     this.listeners.add(listener);
     return () => {
@@ -28,6 +36,7 @@ export class Observable<T> {
   getSnapshot = (): T => this._value;
 }
 
+// Hook agar komponen re-render otomatis saat nilai Observable berubah
 export function useObservable<T>(o: Observable<T>): T {
   return useSyncExternalStore(o.subscribe, o.getSnapshot);
 }

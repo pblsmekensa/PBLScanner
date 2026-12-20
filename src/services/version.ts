@@ -1,3 +1,8 @@
+/*
+ * Mengecek apakah ada versi aplikasi yang lebih baru di server.
+ * Info update datang lewat socket (realtime) dan lewat HTTP sebagai cadangan
+ * saat socket tidak tersambung. Hasilnya dipakai gerbang untuk memaksa update.
+ */
 import { AppState } from "react-native";
 
 import { Config } from "../config";
@@ -14,6 +19,12 @@ export type UpdateInfo = {
 
 const TIMEOUT_MS = 6_000;
 
+/*
+ * Membandingkan versi per bagian secara numerik ("1.10.0" > "1.9.0"; jika
+ * dibandingkan sebagai string hasilnya salah). Bagian setelah "+" (build metadata)
+ * diabaikan, "." dan "-" jadi pemisah, bagian non-angka dianggap 0.
+ * Bagian yang hilang dianggap 0 sehingga "1.2" sama dengan "1.2.0".
+ */
 function isNewer(latest: string, current: string): boolean {
   const parse = (v: string) =>
     v
@@ -32,6 +43,7 @@ function isNewer(latest: string, current: string): boolean {
 }
 
 class VersionService {
+  // null = tidak ada update; berisi UpdateInfo = ada versi lebih baru
   readonly update = new Observable<UpdateInfo | null>(null);
 
   private started = false;
@@ -43,6 +55,7 @@ class VersionService {
 
     realtime.onAppVersion((info) => this.apply(info));
 
+    // Cek lewat HTTP hanya saat socket mati; kalau socket hidup, server yang mengabari
     AppState.addEventListener("change", (s) => {
       if (s === "active" && !realtime.connected.value) void this.check();
     });
@@ -65,6 +78,7 @@ class VersionService {
       );
       if (res.status !== 200) return;
       const body = await res.json();
+      // Server bisa membungkus data di `result` atau langsung di root; dukung keduanya
       const inner = body?.result;
       const data = inner && typeof inner === "object" ? inner : body;
       if (data) this.apply(data as AppVersionPayload);
@@ -90,6 +104,8 @@ class VersionService {
       description: String(data?.description ?? ""),
       url: String(data?.url ?? ""),
     };
+    // Objek baru selalu dianggap "berubah" oleh Observable, jadi isi dibandingkan
+    // manual agar UI tidak re-render tanpa alasan
     const prev = this.update.value;
     const same =
       prev &&
