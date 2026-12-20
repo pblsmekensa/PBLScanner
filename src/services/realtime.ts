@@ -1,3 +1,8 @@
+/*
+ * Koneksi socket.io ke namespace "/stats" untuk menerima kabar langsung dari
+ * server (status scanner & versi aplikasi) tanpa polling. Service lain cukup
+ * mendaftar lewat onScannerStatus / onAppVersion.
+ */
 import { io, type Socket } from "socket.io-client";
 import { AppState, type AppStateStatus } from "react-native";
 
@@ -28,6 +33,8 @@ class RealtimeService {
     if (this.started) return;
     this.started = true;
 
+    // Saat blokir dicabut, sambungan dibuat ulang dari nol (reconnection
+    // sebelumnya sengaja dimatikan saat diblokir)
     deviceBlocked.subscribe(() => {
       if (deviceBlocked.value) return;
       this.disconnect();
@@ -42,6 +49,7 @@ class RealtimeService {
     if (connectivity.online.value) this.connect();
   }
 
+  // Mengembalikan fungsi untuk berhenti berlangganan
   onScannerStatus(fn: (active: boolean) => void): () => void {
     this.scannerListeners.add(fn);
     return () => void this.scannerListeners.delete(fn);
@@ -53,6 +61,7 @@ class RealtimeService {
   }
 
   private connect(): void {
+    // Jangan membuat socket ganda, jangan konek saat di background atau konfigurasi tidak valid
     if (this.socket || !this.foreground || !Config.isValid) return;
 
     const socket = io(`${Config.baseUrl}/stats`, {
@@ -69,6 +78,7 @@ class RealtimeService {
     });
     this.socket = socket;
 
+    // Server menolak perangkat yang diblokir: berhenti mencoba menyambung ulang
     socket.on("blocked", (p?: { reason?: string | null }) => {
       markBlocked(p?.reason);
       socket.io.opts.reconnection = false;
@@ -83,6 +93,7 @@ class RealtimeService {
     });
     socket.on("connect_error", () => connectivity.reportFailure());
 
+    // `=== true` agar payload yang rusak/kosong dianggap tidak aktif
     socket.on("scanner:status", (p: ScannerStatusPayload) => {
       this.scannerListeners.forEach((fn) => fn(p?.active === true));
     });
@@ -91,6 +102,7 @@ class RealtimeService {
     });
   }
 
+  // removeAllListeners dulu agar tidak ada handler tertinggal pada socket lama
   private disconnect(): void {
     this.socket?.removeAllListeners();
     this.socket?.disconnect();
@@ -98,6 +110,7 @@ class RealtimeService {
     this.connected.value = false;
   }
 
+  // Socket diputus saat app di background (hemat baterai) dan disambung lagi saat kembali aktif
   private onAppState = (state: AppStateStatus): void => {
     this.foreground = state === "active";
     if (this.foreground) {

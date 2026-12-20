@@ -1,3 +1,8 @@
+/*
+ * Menyimpan status "scanner sedang aktif/tidak" yang diatur server.
+ * Jalur utamanya realtime (socket). Jika socket putus, otomatis beralih ke
+ * polling HTTP berkala (fallback) sampai socket tersambung lagi.
+ */
 import { Config } from "../config";
 import { Observable } from "../lib/observable";
 import { appVersion, fetchWithTimeout } from "../net";
@@ -15,6 +20,8 @@ const FALLBACK_MAX_MS = 120_000;
 const TIMEOUT_MS = 6_000;
 
 class ScannerStatusService {
+  // Default true agar tidak terkunci sebelum status pertama diterima;
+  // `known` yang menandai apakah nilai ini sudah benar-benar dari server
   readonly active = new Observable<boolean>(true);
   readonly checking = new Observable<boolean>(false);
   readonly known = new Observable<boolean>(false);
@@ -23,6 +30,12 @@ class ScannerStatusService {
   private started = false;
   private failures = 0;
 
+  /*
+   * Jeda antar polling:
+   * - perangkat diblokir -> cek cepat (5 dtk) supaya begitu admin membuka blokir, app segera pulih
+   * - normal -> 15 dtk
+   * - gagal berturut-turut -> backoff eksponensial (30, 60, 120 dtk), maksimum 120 dtk
+   */
   private get delay(): number {
     if (deviceBlocked.value) return 5_000;
     if (this.failures === 0) return FALLBACK_INTERVAL_MS;
@@ -39,6 +52,7 @@ class ScannerStatusService {
       this.apply(active);
     });
 
+    // Polling hanya jalan saat socket tidak tersambung
     realtime.connected.subscribe(() => {
       if (realtime.connected.value) this.stopFallback();
       else this.startFallback();
@@ -53,6 +67,7 @@ class ScannerStatusService {
     }
   }
 
+  // Guard berlapis agar tidak ada pengecekan ganda atau saat offline
   check = async (): Promise<void> => {
     if (this.checking.value) return;
     if (!connectivity.online.value) return;
@@ -70,6 +85,7 @@ class ScannerStatusService {
     }
   };
 
+  // Mengembalikan null jika gagal/tidak bisa ditentukan, supaya `check` menghitungnya sebagai kegagalan
   private async fetchStatus(): Promise<boolean | null> {
     try {
       const res = await fetchWithTimeout(
@@ -85,14 +101,17 @@ class ScannerStatusService {
         },
         TIMEOUT_MS,
       );
+      // 403 = perangkat diblokir admin
       if (res.status === 403) {
         markBlocked();
         return null;
       }
       if (res.status !== 200) return null;
+      // Respons 200 berarti blokir sudah dicabut
       if (deviceBlocked.value) clearBlocked();
       connectivity.reportSuccess();
       const data = await res.json();
+      // Ketat: hanya `true` yang dianggap aktif; data aneh dianggap tidak aktif
       return data?.result?.isScannerReady === true;
     } catch {
       connectivity.reportFailure();
@@ -100,6 +119,8 @@ class ScannerStatusService {
     }
   }
 
+  // Loop dengan setTimeout (bukan setInterval) agar jeda berikutnya bisa
+  // dihitung ulang (backoff) setelah tiap pengecekan selesai
   private startFallback(): void {
     if (this.timer) return;
     const tick = async (): Promise<void> => {
