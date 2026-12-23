@@ -103,7 +103,10 @@ class ScannerStatusService {
       );
       // 403 = perangkat diblokir admin
       if (res.status === 403) {
-        markBlocked();
+        const body = await res.json().catch(() => null);
+        markBlocked(
+          String(body?.message ?? "").replace(/^Perangkat ini diblokir(: | oleh admin)/, "") || null,
+        );
         return null;
       }
       if (res.status !== 200) return null;

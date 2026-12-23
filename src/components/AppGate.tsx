@@ -5,6 +5,7 @@ import {
   Alert,
   Linking,
   StyleSheet,
+  Text,
   View,
 } from "react-native";
 
@@ -68,15 +69,26 @@ function FadeIn({ children }: { children: ReactNode }) {
 
 function BlockedView() {
   const reason = useObservable(deviceBlockReason);
+  const pending = reason?.startsWith("Menunggu persetujuan");
+  const code = reason?.match(/Kode perangkat: (\w+)/)?.[1];
   return (
     <StatusView
       icon="block"
       color={AppTheme.danger}
-      title="Perangkat Diblokir"
+      title={pending ? "Menunggu Persetujuan" : "Perangkat Diblokir"}
       message={
-        "Perangkat ini diblokir oleh admin dan tidak dapat memakai scanner.\n\n" +
-        "Hubungi admin jika ini sebuah kesalahan." +
-        (reason ? `\n\nAlasan: ${reason}` : "")
+        pending
+          ? "Berikan kode di bawah ke admin untuk disetujui."
+          : "Perangkat ini diblokir oleh admin dan tidak dapat memakai scanner.\n\n" +
+            "Hubungi admin jika ini sebuah kesalahan." +
+            (reason ? `\n\nAlasan: ${reason}` : "")
+      }
+      footer={
+        code ? (
+          <Text style={styles.code} numberOfLines={1} adjustsFontSizeToFit>
+            {code.split("").join(" ")}
+          </Text>
+        ) : null
       }
       actionLabel="Keluar"
       actionIcon="exit-to-app"
@@ -153,4 +165,5 @@ function UpdateView() {
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: AppTheme.bg },
+  code: { color: AppTheme.text, fontSize: 20, fontWeight: "400", fontFamily: "monospace" },
 });
