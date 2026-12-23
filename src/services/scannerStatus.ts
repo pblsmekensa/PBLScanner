@@ -28,6 +28,9 @@ class ScannerStatusService {
 
   private timer: ReturnType<typeof setTimeout> | null = null;
   private started = false;
+  private polling = false;
+  // Naik setiap loop dihentikan, supaya loop lama tidak menjadwalkan diri lagi
+  private run = 0;
   private failures = 0;
 
   /*
@@ -37,7 +40,7 @@ class ScannerStatusService {
    * - gagal berturut-turut -> backoff eksponensial (30, 60, 120 dtk), maksimum 120 dtk
    */
   private get delay(): number {
-    if (deviceBlocked.value) return 5_000;
+    if (deviceBlocked.value) return 3_000;
     if (this.failures === 0) return FALLBACK_INTERVAL_MS;
     const exp = Math.min(Math.max(this.failures, 1), 4);
     return Math.min(FALLBACK_INTERVAL_MS * 2 ** exp, FALLBACK_MAX_MS);
@@ -50,6 +53,13 @@ class ScannerStatusService {
     realtime.onScannerStatus((active) => {
       this.failures = 0;
       this.apply(active);
+    });
+
+    // Begitu diblokir/menunggu, mulai ulang loop agar langsung memakai jeda cepat
+    deviceBlocked.subscribe(() => {
+      if (!deviceBlocked.value) return;
+      this.stopFallback();
+      this.startFallback();
     });
 
     // Polling hanya jalan saat socket tidak tersambung
@@ -125,15 +135,20 @@ class ScannerStatusService {
   // Loop dengan setTimeout (bukan setInterval) agar jeda berikutnya bisa
   // dihitung ulang (backoff) setelah tiap pengecekan selesai
   private startFallback(): void {
-    if (this.timer) return;
+    if (this.polling) return;
+    this.polling = true;
+    const run = this.run;
     const tick = async (): Promise<void> => {
       await this.check();
+      if (run !== this.run) return;
       this.timer = setTimeout(tick, this.delay);
     };
     void tick();
   }
 
   private stopFallback(): void {
+    this.run++;
+    this.polling = false;
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
   }
